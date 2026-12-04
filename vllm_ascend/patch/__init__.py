@@ -28,6 +28,16 @@
 
 # What's Patched and how it works:
 # --------------------------------
+# * platform/patch_qwen4_moe_config.py:
+#   Target: vllm.transformers_utils.config.HFConfigParser.parse.
+#   Why: The Transformers version pinned by vLLM 0.32 has Qwen4Exp config
+#        classes and cannot resolve the release Qwen4 MoE names via AutoConfig.
+#   How: Match the formal root type and architecture on a local checkpoint,
+#        then construct the Qwen4Exp runtime config from a normalized copy.
+#   Related PR: https://github.com/vllm-project/vllm/pull/71659
+#   Future plan: Remove when the paired vLLM and Ascend dispatch support the
+#                release checkpoint natively.
+# --------------------------------
 # * worker/patch_kda_recoverssm.py:
 #   Target: Kimi KDA's KDARecoverSSMCommitContext module binding.
 #   Why: The upstream metadata builder imports its CUDA context directly.
