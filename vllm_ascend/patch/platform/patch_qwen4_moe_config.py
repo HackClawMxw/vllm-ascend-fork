@@ -8,6 +8,8 @@ from pathlib import Path
 
 from transformers import PreTrainedConfig
 from vllm.logger import init_logger
+from vllm.renderers.registry import RENDERER_REGISTRY
+from vllm.tokenizers.registry import TokenizerRegistry
 from vllm.transformers_utils.config import (
     HFConfigParser,
     _maybe_remap_hf_config_attrs,
@@ -65,7 +67,8 @@ def _install_qwen4_config_compat() -> None:
     if tuple(params) != ("self", "model", "trust_remote_code", "revision", "code_revision", "kwargs") or (
         params["kwargs"].kind != Parameter.VAR_KEYWORD
     ):
-        raise RuntimeError("Qwen4 config compatibility requires the vLLM 0.32 HFConfigParser.parse signature.")
+        logger.warning("Skipping Qwen4 config compatibility for an unsupported HFConfigParser.parse signature.")
+        return
 
     @wraps(upstream_parse)
     def parse(
@@ -107,4 +110,14 @@ def _install_qwen4_config_compat() -> None:
     HFConfigParser.parse = parse
 
 
+def _register_qwen4_renderer() -> None:
+    tokenizer = ("vllm.tokenizers.hf", "CachedHfTokenizer")
+    renderer = ("vllm_ascend.models.qwen4_exp.renderer", "Qwen4Renderer")
+    if TokenizerRegistry.tokenizers.get("qwen4") != tokenizer:
+        TokenizerRegistry.register("qwen4", *tokenizer)
+    if RENDERER_REGISTRY.renderers.get("qwen4") != renderer:
+        RENDERER_REGISTRY.register("qwen4", *renderer)
+
+
 _install_qwen4_config_compat()
+_register_qwen4_renderer()
