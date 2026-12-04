@@ -261,7 +261,11 @@ def test_renderer_orders_media_with_tool_results(monkeypatch):
                 "role": "tool",
                 "tool_call_id": call_id,
                 "content": [
-                    {"type": "image_url", "image_url": {"url": f"https://example.invalid/{call_id}.png"}, "uuid": call_id}
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"https://example.invalid/{call_id}.png"},
+                        "uuid": call_id,
+                    }
                 ],
             }
             for call_id in ("two", "one")
