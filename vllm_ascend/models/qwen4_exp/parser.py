@@ -116,7 +116,10 @@ class Qwen4Parser(DelegatingParser):
         )
 
     def count_reasoning_tokens(self, token_ids: Sequence[int]) -> int:
-        adapter = cast(ParserEngineToolAdapter | ParserEngineReasoningAdapter, self._tool_parser or self._reasoning_parser)
+        adapter = cast(
+            ParserEngineToolAdapter | ParserEngineReasoningAdapter,
+            self._tool_parser or self._reasoning_parser,
+        )
         return adapter._parser_engine.count_reasoning_tokens(token_ids)
 
 

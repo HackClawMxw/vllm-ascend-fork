@@ -1,0 +1,57 @@
+# Run from the vLLM Ascend repository root using the local BF16 checkpoint.
+test_cases:
+  - name: Qwen4-35B-A3B-BF16-TP4-A3
+    model: /data2/models/Qwen4-35B-A3B
+    envs:
+      VLLM_USE_V2_MODEL_RUNNER: "1"
+      VLLM_USE_RUST_FRONTEND: "0"
+      SERVER_PORT: DEFAULT_PORT
+    server_cmd:
+      - --port
+      - "$SERVER_PORT"
+      - --trust-remote-code
+      - --enforce-eager
+      - --dtype
+      - bfloat16
+      - --kv-cache-dtype
+      - bfloat16
+      - --tensor-parallel-size
+      - "4"
+      - --max-model-len
+      - "8192"
+      - --max-num-batched-tokens
+      - "8192"
+      - --max-num-seqs
+      - "4"
+      - --gpu-memory-utilization
+      - "0.8"
+      - --no-enable-prefix-caching
+      - --tokenizer-mode
+      - qwen4
+      - --reasoning-parser
+      - qwen4
+      - --tool-call-parser
+      - qwen4
+      - --reasoning-parser-plugin
+      - vllm_ascend/models/qwen4_exp/parser.py
+      - --enable-auto-tool-choice
+    test_content: [chat_completion, image]
+    prompts:
+      - "What is the capital of France?"
+      - "请计算 7 加 8。"
+    api_keyword_args:
+      - max_tokens: 128
+        temperature: 0
+        chat_template_kwargs:
+          reasoning_effort: "off"
+      - max_tokens: 192
+        temperature: 0
+        reasoning_effort: low
+    mm_request:
+      image_path: tests/e2e/prompts/qwen.png
+      text_prompt: Describe the image in one sentence.
+      api_args:
+        max_tokens: 128
+        temperature: 0
+        chat_template_kwargs:
+          thinking: false
