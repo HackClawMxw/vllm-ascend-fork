@@ -98,9 +98,7 @@ class Qwen4Parser(DelegatingParser):
         enable_auto_tools: bool = False,
         model_output_token_ids: Sequence[int] = (),
     ) -> tuple[str | None, str | None, list[FunctionCall] | None]:
-        return self._engine_for_request(request).parse(
-            model_output, request, enable_auto_tools, model_output_token_ids
-        )
+        return self._engine_for_request(request).parse(model_output, request, enable_auto_tools, model_output_token_ids)
 
     def parse_delta(
         self,
