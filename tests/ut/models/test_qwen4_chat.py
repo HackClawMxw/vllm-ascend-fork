@@ -49,6 +49,8 @@ def config_dict():
         "text_config": {
             "model_type": "qwen4_moe_text",
             "dtype": "bfloat16",
+            "bos_token_id": 248044,
+            "eos_token_id": 248044,
             "hidden_size": 2048,
             "vocab_size": 248320,
             "num_hidden_layers": 4,
@@ -77,6 +79,11 @@ def config_dict():
             "ple_layer_ids": [2],
             "ple_conv_kernel_size": 4,
             "ple_embed_dim": 2048,
+            "ngram_size": 3,
+            "heads_per_ngram": 8,
+            "ngram_vocab_size_base": 10_000_000,
+            "make_ngram_vocab_size_divisible_by": 512,
+            "split_ngram_parts": 128,
             "rope_parameters": {
                 "rope_type": "default",
                 "rope_theta": 10_000_000,
@@ -109,6 +116,7 @@ def test_config_resolves_through_engine_args(config_dict, tmp_path, monkeypatch)
     model_cls, architecture = ModelRegistry.resolve_model_cls(model_config.architecture, model_config)
     assert architecture == _PREVIEW_ARCH
     assert model_cls.__name__ == "AscendQwen4ExpForConditionalGeneration"
+    assert model_config.hf_text_config.layer_types == [*_LAYER_TYPES[:3], "indexed_attention"]
     assert model_config.hf_text_config.ple_layer_ids == [2]
     assert model_config.hf_text_config.rope_parameters["mrope_section"] == [11, 11, 10]
     assert engine.parallel_config.tensor_parallel_size == 4
@@ -285,6 +293,34 @@ def _request(**kwargs):
     )
 
 
+@pytest.mark.parametrize(
+    ("effort", "expected"),
+    [
+        (None, (None, None)),
+        ("low", (True, "low")),
+        ("high", (True, "high")),
+        ("xhigh", (True, "xhigh")),
+        ("none", (False, "off")),
+        ("minimal", None),
+        ("medium", None),
+        ("max", None),
+    ],
+)
+def test_renderer_validates_openai_reasoning_effort(effort, expected):
+    request = _request(reasoning_effort=effort)
+    tokenizer = _Tokenizer()
+    renderer = _make_renderer(tokenizer)
+    params = request.build_chat_params(None, "auto")
+    if expected is None:
+        with pytest.raises(ValueError, match="Qwen4 reasoning_effort"):
+            renderer.render_messages(request.messages, params)
+        return
+
+    renderer.render_messages(request.messages, params)
+    options = tokenizer.rendered[0][1]
+    assert (options["enable_thinking"], options["reasoning_effort"]) == expected
+
+
 def test_plugin_keeps_token_ids_through_both_composed_parser_paths():
     plugin = Path(parser.__file__)
     ReasoningParserManager.import_reasoning_parser(str(plugin))
@@ -322,6 +358,20 @@ def test_plugin_keeps_token_ids_through_both_composed_parser_paths():
     tool_deltas = [call for delta in deltas for call in delta.tool_calls or []]
     assert [call.function.name for call in tool_deltas if call.function.name] == ["weather"]
     assert json.loads("".join(call.function.arguments or "" for call in tool_deltas)) == {"city": "Paris"}
+
+
+def test_tool_control_id_ends_reasoning_implicitly():
+    parser.register_qwen4_parsers()
+    tokenizer = _Tokenizer()
+    tokenizer.decoded.update({31: "Planning", 32: "<function=weather></function>"})
+    request = _request()
+    parser_cls = ParserManager.get_parser("qwen4", "qwen4", True, tokenizer=tokenizer)
+    instance = parser_cls(tokenizer, tools=request.tools)
+    ids = [31, 248058, 32, 248059]
+    reasoning, content, calls = instance.parse(tokenizer.decode(ids), request, True, ids)
+    assert reasoning == "Planning"
+    assert content is None
+    assert [call.name for call in calls] == ["weather"]
 
 
 @pytest.mark.parametrize("options", [{"reasoning_effort": "none"}, {"reasoning_effort": "off"}, {"thinking": False}])
