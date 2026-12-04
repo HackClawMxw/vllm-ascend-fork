@@ -48,7 +48,8 @@ test_cases:
         temperature: 0
         reasoning_effort: low
     mm_request:
-      image_path: tests/e2e/prompts/qwen.png
+      images:
+        - tests/e2e/prompts/qwen.png
       text_prompt: Describe the image in one sentence.
       api_args:
         max_tokens: 128
