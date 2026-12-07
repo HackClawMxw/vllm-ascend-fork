@@ -28,6 +28,27 @@
 
 # What's Patched and how it works:
 # --------------------------------
+# * platform/patch_qwen4_moe_config.py:
+#   Target: vllm.transformers_utils.config.HFConfigParser.parse.
+#   Why: The Transformers version pinned by vLLM 0.32 has Qwen4Exp config
+#        classes and cannot resolve the release Qwen4 MoE names via AutoConfig.
+#   How: Match the formal root type and architecture on a local checkpoint,
+#        then construct the Qwen4Exp runtime config from a normalized copy.
+#   Related PR: https://github.com/vllm-project/vllm/pull/71659
+#   Future plan: Remove when the paired vLLM and Ascend dispatch support the
+#                release checkpoint natively.
+# --------------------------------
+# * models/qwen4_exp/parser.py:
+#   Target: vllm.parser.ParserManager._compose_parser.
+#   Why: Default delegation in vLLM 0.32 drops output token IDs during
+#        non-streaming parsing. Qwen4 needs control IDs to distinguish tool
+#        calls from ordinary text containing their spellings.
+#   How: The local Qwen4 parser plugin selects one parser engine for its
+#        reasoning and tool adapters. Other names use upstream composition.
+#   Related PR: https://github.com/vllm-project/vllm/pull/71659
+#   Future plan: Remove with native Qwen4 parser composition that retains
+#                output token IDs in the paired vLLM version.
+# --------------------------------
 # * worker/patch_kda_recoverssm.py:
 #   Target: Kimi KDA's KDARecoverSSMCommitContext module binding.
 #   Why: The upstream metadata builder imports its CUDA context directly.
